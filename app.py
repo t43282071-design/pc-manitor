@@ -1,4 +1,4 @@
-import json, os, subprocess, sys, time
+import json, os, subprocess, sys, threading, time
 import hid
 from PySide6.QtCore import Qt, QTimer, QLockFile, QDir
 from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
@@ -28,6 +28,13 @@ def save():
 def put(key, value, where=cfg):
     where[key] = value; save()
 
+def reader(ram_key, publish):  # slow sensor reads never delay the display
+    while True:
+        a = sensors.read_all()
+        v = {k: a.get(n, 0) for k, n in list(cfg["sensors"].items())}
+        v["ram"] = a.get(ram_key, 0)
+        publish(v); time.sleep(1)
+
 def style():
     return f"""* {{ color: white; font: 10pt 'Segoe UI Variable','Segoe UI'; }}
 QFrame#glass {{ background: rgba(255,255,255,22); border: 1px solid rgba(255,255,255,60); border-radius: 22px; }}
@@ -47,7 +54,7 @@ class Main(QWidget):
         super().__init__()
         self.setWindowTitle("Open Cooler Monitor"); self.resize(560, 720)
         self.setWindowFlags(Qt.FramelessWindowHint); self.setAttribute(Qt.WA_TranslucentBackground)
-        self.dev, self.start, self.values, self.read_at = None, time.time(), {}, 0
+        self.dev, self.start, self.values = None, time.time(), {}
         all_ = sensors.read_all()
         self.auto = {k: v for k, v in sensors.auto_pick(all_).items() if k in SENSORS}
         cfg["sensors"] = {k: cfg["sensors"].get(k) or self.auto[k] for k in SENSORS}
@@ -82,6 +89,8 @@ class Main(QWidget):
             b = QPushButton(text); b.clicked.connect(fn); row.addWidget(b)
         root.addLayout(row); self.status = QLabel(); root.addWidget(self.status)
 
+        ram = sensors.auto_pick(all_)["ram"]
+        threading.Thread(target=reader, args=(ram, lambda v: setattr(self, "values", v)), daemon=True).start()
         pm = QPixmap(64, 64); pm.fill(Qt.transparent); p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
         p.setPen(QPen(QColor(ACCENT), 9)); p.drawEllipse(9, 9, 46, 46); p.end()
         self.tray = QSystemTrayIcon(QIcon(pm), self); menu = QMenu()
@@ -122,9 +131,6 @@ class Main(QWidget):
         self.status.setText("Done" if r.returncode == 0 else "Failed: run as administrator")
 
     def tick(self):
-        if time.time() - self.read_at >= 1:  # sensors once a second, display 5 times a second
-            a = sensors.read_all(); self.read_at = time.time()
-            self.values = {k: a.get(n, 0) for k, n in cfg["sensors"].items()}
         s = self.values
         for k in ("CPU", "GPU"):
             t = s.get(k.lower() + "_temp", 0)
@@ -136,7 +142,7 @@ class Main(QWidget):
             pages = [(m, g) for key, m, g in (("cpu_temp", 0, 0), ("gpu_temp", 0, 1),
                      ("cpu_percent", 1, 0), ("gpu_percent", 1, 1)) if cfg[key]] or [(0, 0)]
             mode, gpu = pages[int((time.time() - self.start) // cfg["cycle"]) % len(pages)]
-            if self.dev.write(protocol.build_report(s, cfg["fahrenheit"], 0, mode, cfg["cycle"], gpu)) < 0:
+            if self.dev.write(protocol.build_report(s, cfg["fahrenheit"], s.get("ram", 0), mode, cfg["cycle"], gpu)) < 0:
                 raise OSError("write failed")
             self.status.setText("Display connected")
         except (OSError, ValueError):

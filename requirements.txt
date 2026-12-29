@@ -1,3 +1,5 @@
 hidapi
 pythonnet
-PySide6
+pywebview
+pystray
+pillow

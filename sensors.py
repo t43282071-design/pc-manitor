@@ -4,9 +4,12 @@ sys.path.append(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file_
 clr.AddReference("LibreHardwareMonitorLib")
 from LibreHardwareMonitor.Hardware import Computer
 
-pc = Computer(); pc.IsCpuEnabled = pc.IsGpuEnabled = pc.IsMotherboardEnabled = pc.IsMemoryEnabled = True; pc.Open()
+pc = Computer(); pc.IsCpuEnabled = pc.IsGpuEnabled = pc.IsMotherboardEnabled = pc.IsMemoryEnabled = True
+opened = False
 
 def read_all():
+    global opened
+    if not opened: pc.Open(); opened = True  # slow, so done in the reader thread
     out = {}
     def walk(h):
         h.Update()

@@ -7,6 +7,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: |
+          cd ui
+          npm install
+          npx --yes shadcn@4.24.1 add https://liquidglass.onemorethink.dev/r/liquid-glass.json --yes
+          npm run build
       - run: pip install -r requirements.txt pyinstaller
       - run: python test_protocol.py
       - run: |
@@ -14,6 +21,6 @@ jobs:
           Set-Content deps/deps.csproj '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net472</TargetFramework><CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies></PropertyGroup><ItemGroup><PackageReference Include="LibreHardwareMonitorLib" Version="0.9.4" /></ItemGroup></Project>'
           dotnet build deps/deps.csproj -c Release -o libs
           Remove-Item libs/deps.dll
-      - run: pyinstaller --onefile --noconsole --uac-admin --add-binary "libs/*.dll;." app.py
+      - run: pyinstaller --onefile --noconsole --uac-admin --add-binary "libs/*.dll;." --add-data "ui/dist;ui/dist" app.py
       - uses: actions/upload-artifact@v4
         with: {name: OpenCoolerMonitor, path: dist/app.exe}

@@ -6,7 +6,7 @@ from PySide6.QtWidgets import *
 import protocol, sensors
 
 CFG = os.path.join(os.environ.get("APPDATA", "."), "open-cooler-monitor.json")
-cfg = {"fahrenheit": False, "select": 0, "auto_cycle": True, "cycle": 5, "show_mode": 0,
+cfg = {"fahrenheit": False, "cycle": 5, "cpu_temp": True, "gpu_temp": True, "cpu_percent": True, "gpu_percent": True,
        "refresh_ms": 1000, "accent": "#5ac8fa", "opacity": 190, "sensors": {}}
 try:
     with open(CFG, encoding="utf-8") as f: cfg.update(json.load(f))
@@ -53,10 +53,10 @@ class Main(QWidget):
             b = QComboBox(); b.addItems([""] + sorted(all_)); b.setCurrentText(cur); b.setMinimumContentsLength(24)
             b.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
             b.currentTextChanged.connect(lambda v, k=key: put(k, v, cfg["sensors"])); form.addRow(key, b)
-        for key, lo, hi in (("select", 0, 1), ("show_mode", 0, 5), ("cycle", 1, 60), ("refresh_ms", 200, 5000), ("opacity", 80, 255)):
+        for key, lo, hi in (("cycle", 1, 60), ("refresh_ms", 200, 5000), ("opacity", 80, 255)):
             s = QSpinBox(); s.setRange(lo, hi); s.setValue(cfg[key])
             s.valueChanged.connect(lambda v, k=key: (put(k, v), self.update())); form.addRow(key, s)
-        for key in ("fahrenheit", "auto_cycle"):
+        for key in ("fahrenheit", "cpu_temp", "gpu_temp", "cpu_percent", "gpu_percent"):
             c = QCheckBox(); c.setChecked(cfg[key]); c.toggled.connect(lambda v, k=key: put(k, v)); form.addRow(key, c)
         root.addWidget(tabs)
         row = QHBoxLayout()
@@ -110,8 +110,11 @@ class Main(QWidget):
         try:
             if self.dev is None:
                 d = hid.device(); d.open(protocol.VID, protocol.PID); self.dev = d
-            page = int((time.time() - self.start) // cfg["cycle"]) % 2 if cfg["auto_cycle"] else cfg["select"]
-            if self.dev.write(protocol.build_report(s, cfg["fahrenheit"], page, cfg["show_mode"], cfg["cycle"], cfg["select"])) < 0:
+            # (config key, show_mode: 0 temperature / 1 utilization, device: 0 CPU / 1 GPU)
+            pages = [(m, g) for key, m, g in (("cpu_temp", 0, 0), ("gpu_temp", 0, 1),
+                     ("cpu_percent", 1, 0), ("gpu_percent", 1, 1)) if cfg[key]] or [(0, 0)]
+            mode, gpu = pages[int((time.time() - self.start) // cfg["cycle"]) % len(pages)]
+            if self.dev.write(protocol.build_report(s, cfg["fahrenheit"], s.get("ram", 0), mode, cfg["cycle"], gpu)) < 0:
                 raise OSError("write failed")
             self.status.setText("Display connected")
         except (OSError, ValueError):

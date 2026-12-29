@@ -5,7 +5,7 @@ VID, PID = 0x5131, 0x2007
 def _split(v):   # integer part, hundredths
     v = max(0.0, float(v)); n = int(v); return n & 255, int(round((v - n) * 100)) % 100
 
-def build_report(s, fahrenheit=False, page=0, show_mode=0, cycle=5, select=0, now=None, report_id=0):
+def build_report(s, fahrenheit=False, ram=0, show_mode=0, cycle=5, select=0, now=None, report_id=0):
     now = now or dt.datetime.now()
     d = [0] * 36
     temp = lambda c: _split(c * 9 / 5 + 32 if fahrenheit else c)
@@ -22,7 +22,7 @@ def build_report(s, fahrenheit=False, page=0, show_mode=0, cycle=5, select=0, no
     d[20:22] = _split(s.get("aux", 0))
     d[22:30] = [now.year // 100, now.year % 100, now.month, now.day, now.hour,
                 now.minute, now.second, now.isoweekday() % 7]
-    d[30], d[33], d[34], d[35] = page, show_mode, cycle & 255, select
+    d[30], d[33], d[34], d[35] = int(ram) & 255, show_mode, cycle & 255, select
     data = [0, 1, 2] + d
     return bytes([report_id] + data + [0] * (64 - len(data)))
 

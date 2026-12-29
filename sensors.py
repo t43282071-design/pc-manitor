@@ -4,7 +4,7 @@ sys.path.append(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file_
 clr.AddReference("LibreHardwareMonitorLib")
 from LibreHardwareMonitor.Hardware import Computer
 
-pc = Computer(); pc.IsCpuEnabled = pc.IsGpuEnabled = pc.IsMotherboardEnabled = True; pc.Open()
+pc = Computer(); pc.IsCpuEnabled = pc.IsGpuEnabled = pc.IsMotherboardEnabled = pc.IsMemoryEnabled = True; pc.Open()
 
 def read_all():
     out = {}
@@ -21,7 +21,7 @@ def auto_pick(all_):
     rules = {"cpu_temp": ("Cpu", "Temperature"), "cpu_load": ("Cpu", "Load"), "cpu_power": ("Cpu", "Power"),
              "cpu_clock": ("Cpu", "Clock"), "cpu_volt": ("Cpu", "Voltage"), "gpu_temp": ("Gpu", "Temperature"),
              "gpu_load": ("Gpu", "Load"), "gpu_power": ("Gpu", "Power"), "gpu_clock": ("Gpu", "Clock"),
-             "fan_rpm": ("", "Fan"), "aux": ("Cpu", "Clock")}
+             "fan_rpm": ("", "Fan"), "aux": ("Cpu", "Clock"), "ram": ("Memory", "Load")}
     pick = {}
     for key, (hw, kind) in rules.items():
         found = [k for k in all_ if hw in k.split("|")[0] and k.split("|")[2] == kind]
